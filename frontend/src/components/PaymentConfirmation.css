@@ -1,0 +1,223 @@
+.payment-confirmation-container {
+  width: 100%;
+  max-width: 500px;
+  margin: 0 auto;
+}
+
+.payment-card {
+  background: white;
+  border-radius: 20px;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+  overflow: hidden;
+  animation: slideIn 0.5s ease-out;
+}
+
+@keyframes slideIn {
+  from {
+    opacity: 0;
+    transform: translateY(-20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.payment-header {
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  color: white;
+  padding: 30px;
+  text-align: center;
+}
+
+.payment-header h1 {
+  font-size: 24px;
+  margin-bottom: 10px;
+  font-weight: 600;
+}
+
+.payment-amount {
+  font-size: 36px;
+  font-weight: 700;
+  margin: 10px 0;
+}
+
+.payment-body {
+  padding: 40px 30px;
+  min-height: 300px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+
+.status-message {
+  font-size: 16px;
+  color: #666;
+  margin-bottom: 20px;
+  text-align: center;
+  animation: fadeIn 0.3s ease-in;
+}
+
+.status-message.success {
+  color: #10b981;
+  font-weight: 600;
+}
+
+.status-message.error {
+  color: #ef4444;
+  font-weight: 600;
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.attempts-counter {
+  margin: 15px 0;
+  padding: 12px 24px;
+  background: #f3f4f6;
+  border-radius: 10px;
+  text-align: center;
+}
+
+.attempts-counter p {
+  color: #4b5563;
+  font-size: 14px;
+}
+
+.attempts-counter strong {
+  color: #667eea;
+  font-size: 16px;
+}
+
+.otp-display {
+  margin: 30px 0;
+  text-align: center;
+  animation: slideIn 0.5s ease-out;
+}
+
+.otp-label {
+  font-size: 14px;
+  color: #6b7280;
+  margin-bottom: 15px;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+}
+
+.otp-code {
+  font-size: 48px;
+  font-weight: 700;
+  letter-spacing: 10px;
+  color: #667eea;
+  padding: 20px;
+  background: #f9fafb;
+  border-radius: 12px;
+  margin: 15px 0;
+  font-family: 'Courier New', monospace;
+}
+
+.otp-info {
+  font-size: 13px;
+  color: #9ca3af;
+  margin-top: 10px;
+}
+
+.locked-notice {
+  text-align: center;
+  padding: 30px;
+}
+
+.locked-icon {
+  font-size: 64px;
+  margin-bottom: 20px;
+}
+
+.locked-notice p {
+  color: #6b7280;
+  margin: 10px 0;
+  line-height: 1.6;
+}
+
+.success-animation {
+  text-align: center;
+  animation: scaleIn 0.5s ease-out;
+}
+
+@keyframes scaleIn {
+  from {
+    opacity: 0;
+    transform: scale(0.5);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.checkmark {
+  width: 80px;
+  height: 80px;
+  border-radius: 50%;
+  background: #10b981;
+  color: white;
+  font-size: 48px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0 auto 20px;
+  animation: pulse 1s ease-in-out infinite;
+}
+
+@keyframes pulse {
+  0%, 100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.05);
+  }
+}
+
+.payment-footer {
+  background: #f9fafb;
+  padding: 20px 30px;
+  border-top: 1px solid #e5e7eb;
+  text-align: center;
+}
+
+.security-notice {
+  color: #6b7280;
+  font-size: 13px;
+  margin-bottom: 8px;
+}
+
+.session-id {
+  color: #9ca3af;
+  font-size: 11px;
+  font-family: 'Courier New', monospace;
+}
+
+@media (max-width: 600px) {
+  .payment-card {
+    border-radius: 0;
+  }
+
+  .payment-header h1 {
+    font-size: 20px;
+  }
+
+  .payment-amount {
+    font-size: 28px;
+  }
+
+  .otp-code {
+    font-size: 36px;
+    letter-spacing: 8px;
+  }
+}
+
