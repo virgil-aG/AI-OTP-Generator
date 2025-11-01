@@ -1,4 +1,4 @@
-import React, { useState, useCallback, useRef } from 'react';
+import React, { useState, useCallback, useRef, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { requestOTP, verifyOTP, createSSEConnection } from '../services/api';
 import './PaymentConfirmation.css';
@@ -19,11 +19,24 @@ const PaymentConfirmation = () => {
   const [remainingAttempts, setRemainingAttempts] = useState(3);
   const [isLocked, setIsLocked] = useState(false);
   const [lockoutMessage, setLockoutMessage] = useState('');
+  const [isRequestingOtp, setIsRequestingOtp] = useState(false);
+  const [isVerifying, setIsVerifying] = useState(false);
+  const [otpExpiresAt, setOtpExpiresAt] = useState(null);
+  const [otpExpired, setOtpExpired] = useState(false);
+  const [timeUntilExpiry, setTimeUntilExpiry] = useState(null);
+  const [lockoutEndTime, setLockoutEndTime] = useState(null);
+  const [lockoutCountdown, setLockoutCountdown] = useState('');
   const eventSourceRef = useRef(null);
   const mountedRef = useRef(true);
 
   // Handle manual OTP verification (triggered by "Verify OTP" button)
   const handleVerifyOTP = useCallback(async () => {
+    // Check if OTP has expired
+    if (otpExpired) {
+      setError('OTP has expired. Please request a new code.');
+      return;
+    }
+
     // Validate manual OTP input
     if (!manualOtp || manualOtp.length !== 6) {
       setError('Please enter a valid 6-digit OTP');
@@ -32,12 +45,14 @@ const PaymentConfirmation = () => {
 
     try {
       setStatus('verifying');
+      setIsVerifying(true);
       setError('');
 
       const result = await verifyOTP(sessionId, manualOtp);
 
       if (result.success) {
         setStatus('success');
+        setIsVerifying(false);
         
         console.log(`[Payment Verified] Amount: ₱${result.data.amount || parseFloat(amount)} | Session: ${sessionId}`);
         
@@ -58,19 +73,29 @@ const PaymentConfirmation = () => {
           });
         }, 1000);
       } else {
+        setIsVerifying(false);
         // Handle verification failure
         const { data, status: httpStatus } = result;
 
         if (httpStatus === 429 || data.errorCode === 'TOO_MANY_ATTEMPTS') {
           setIsLocked(true);
-          setLockoutMessage(data.error);
           setStatus('locked');
           setRemainingAttempts(0);
+          
+          // Set lockout end time for countdown
+          if (data.remainingTime) {
+            const lockoutEnd = new Date(Date.now() + data.remainingTime * 1000);
+            setLockoutEndTime(lockoutEnd);
+          }
           
           // Close SSE connection
           if (eventSourceRef.current) {
             eventSourceRef.current.close();
           }
+        } else if (data.errorCode === 'CODE_EXPIRED') {
+          setError('The OTP code has expired. Please request a new code.');
+          setOtpExpired(true);
+          setStatus('expired');
         } else {
           setError(data.error || 'Verification failed');
           setStatus('received'); // Return to received state so user can try again
@@ -82,13 +107,14 @@ const PaymentConfirmation = () => {
       }
     } catch (err) {
       console.error('Verification error:', err);
+      setIsVerifying(false);
       setError(err.message || 'Failed to verify OTP');
       setStatus('received'); // Return to received state
     }
-  }, [sessionId, manualOtp, amount, navigate]);
+  }, [sessionId, manualOtp, amount, navigate, otpExpired]);
 
-  // Handle "Request OTP" button click
-  const handleRequestOTP = async () => {
+  // Handle "Request OTP" button click (also used for resend)
+  const handleRequestOTP = async (isResend = false) => {
     // Validate amount
     const parsedAmount = parseFloat(amount);
     if (!amount || isNaN(parsedAmount) || parsedAmount <= 0) {
@@ -98,8 +124,16 @@ const PaymentConfirmation = () => {
     }
 
     try {
+      setIsRequestingOtp(true);
       setError('');
       setOtpCode('');
+      setManualOtp('');
+      setOtpExpired(false);
+      
+      // Close existing SSE connection if resending
+      if (isResend && eventSourceRef.current) {
+        eventSourceRef.current.close();
+      }
       
       // Establish SSE connection first
       const eventSource = createSSEConnection(sessionId, {
@@ -111,7 +145,12 @@ const PaymentConfirmation = () => {
           console.log('OTP received via SSE:', data);
           setOtpCode(data.code);
           setStatus('received');
-          // Note: Auto-submission removed - user must manually enter and verify
+          setIsRequestingOtp(false);
+          
+          // Set expiration time (5 minutes from now)
+          const expiresAt = new Date(data.expiresAt || Date.now() + 5 * 60 * 1000);
+          setOtpExpiresAt(expiresAt);
+          setOtpExpired(false);
         },
         onVerified: (data) => {
           console.log('Payment verified via SSE:', data);
@@ -119,13 +158,20 @@ const PaymentConfirmation = () => {
         onLocked: (data) => {
           console.log('Session locked via SSE:', data);
           setIsLocked(true);
-          setLockoutMessage(data.error);
           setStatus('locked');
+          setIsRequestingOtp(false);
+          
+          // Set lockout end time for countdown
+          if (data.remainingTime) {
+            const lockoutEnd = new Date(Date.now() + data.remainingTime * 1000);
+            setLockoutEndTime(lockoutEnd);
+          }
         },
         onError: (error) => {
           console.error('SSE error:', error);
           setError('Connection error. Please refresh and try again.');
           setStatus('error');
+          setIsRequestingOtp(false);
         }
       });
 
@@ -137,10 +183,10 @@ const PaymentConfirmation = () => {
       setStatus('waiting');
     } catch (err) {
       console.error('Request OTP error:', err);
+      setIsRequestingOtp(false);
       
       if (err.message && err.message.includes('Too many attempts')) {
         setIsLocked(true);
-        setLockoutMessage(err.message);
         setStatus('locked');
       } else {
         setError(err.message || 'Failed to request OTP');
@@ -167,6 +213,58 @@ const PaymentConfirmation = () => {
     }
   };
 
+  // Format time remaining
+  const formatTimeRemaining = (seconds) => {
+    if (seconds <= 0) return '0:00';
+    const minutes = Math.floor(seconds / 60);
+    const secs = seconds % 60;
+    return `${minutes}:${secs.toString().padStart(2, '0')}`;
+  };
+
+  // OTP Expiration Timer
+  useEffect(() => {
+    if (!otpExpiresAt || otpExpired) return;
+
+    const timer = setInterval(() => {
+      const now = new Date();
+      const timeLeft = Math.max(0, Math.floor((otpExpiresAt - now) / 1000));
+      
+      setTimeUntilExpiry(timeLeft);
+      
+      if (timeLeft === 0) {
+        setOtpExpired(true);
+        setStatus('expired');
+        clearInterval(timer);
+      }
+    }, 1000);
+
+    return () => clearInterval(timer);
+  }, [otpExpiresAt, otpExpired]);
+
+  // Lockout Countdown Timer
+  useEffect(() => {
+    if (!lockoutEndTime) return;
+
+    const timer = setInterval(() => {
+      const now = new Date();
+      const timeLeft = Math.max(0, Math.floor((lockoutEndTime - now) / 1000));
+      
+      if (timeLeft === 0) {
+        setIsLocked(false);
+        setLockoutEndTime(null);
+        setLockoutCountdown('');
+        setStatus('idle');
+        clearInterval(timer);
+      } else {
+        const minutes = Math.floor(timeLeft / 60);
+        const seconds = timeLeft % 60;
+        setLockoutCountdown(`${minutes} minute${minutes !== 1 ? 's' : ''} and ${seconds} second${seconds !== 1 ? 's' : ''}`);
+      }
+    }, 1000);
+
+    return () => clearInterval(timer);
+  }, [lockoutEndTime]);
+
   const renderStatusMessage = () => {
     switch (status) {
       case 'idle':
@@ -178,13 +276,29 @@ const PaymentConfirmation = () => {
       case 'waiting':
         return <p className="status-message">Generating verification code...</p>;
       case 'received':
-        return <p className="status-message success">Code received! Enter it below to verify.</p>;
+        return (
+          <div>
+            <p className="status-message success">Code received! Enter it below to verify.</p>
+            {timeUntilExpiry !== null && timeUntilExpiry > 0 && (
+              <p className="expiry-timer">Code expires in: <strong>{formatTimeRemaining(timeUntilExpiry)}</strong></p>
+            )}
+          </div>
+        );
       case 'verifying':
         return <p className="status-message">Verifying code...</p>;
       case 'success':
         return <p className="status-message success">Payment verified successfully!</p>;
+      case 'expired':
+        return <p className="status-message error">OTP has expired. Please request a new code.</p>;
       case 'locked':
-        return <p className="status-message error">{lockoutMessage}</p>;
+        return (
+          <div>
+            <p className="status-message error">Too many invalid attempts.</p>
+            {lockoutCountdown && (
+              <p className="lockout-countdown">Try again in: <strong>{lockoutCountdown}</strong></p>
+            )}
+          </div>
+        );
       case 'error':
         return <p className="status-message error">{error}</p>;
       default:
@@ -221,10 +335,17 @@ const PaymentConfirmation = () => {
               />
               <button 
                 className="btn-request-otp"
-                onClick={handleRequestOTP}
-                disabled={!amount || parseFloat(amount) <= 0}
+                onClick={() => handleRequestOTP(false)}
+                disabled={!amount || parseFloat(amount) <= 0 || isRequestingOtp}
               >
-                Request OTP
+                {isRequestingOtp ? (
+                  <>
+                    <span className="spinner"></span>
+                    Requesting...
+                  </>
+                ) : (
+                  'Request OTP'
+                )}
               </button>
             </div>
           )}
@@ -269,10 +390,35 @@ const PaymentConfirmation = () => {
               <button 
                 className="btn-verify-otp"
                 onClick={handleVerifyOTP}
-                disabled={!otpCode || manualOtp.length !== 6}
+                disabled={!otpCode || manualOtp.length !== 6 || isVerifying || otpExpired}
               >
-                Verify OTP
+                {isVerifying ? (
+                  <>
+                    <span className="spinner"></span>
+                    Verifying...
+                  </>
+                ) : (
+                  'Verify OTP'
+                )}
               </button>
+              
+              {/* Resend OTP Button - Show when OTP expired */}
+              {otpExpired && status === 'expired' && (
+                <button 
+                  className="btn-resend-otp"
+                  onClick={() => handleRequestOTP(true)}
+                  disabled={isRequestingOtp}
+                >
+                  {isRequestingOtp ? (
+                    <>
+                      <span className="spinner"></span>
+                      Resending...
+                    </>
+                  ) : (
+                    'Resend OTP'
+                  )}
+                </button>
+              )}
             </div>
           )}
 

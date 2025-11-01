@@ -110,6 +110,10 @@
   box-shadow: 0 4px 12px rgba(102, 126, 234, 0.4);
   text-transform: uppercase;
   letter-spacing: 0.5px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
 }
 
 .btn-request-otp:hover:not(:disabled) {
@@ -281,6 +285,10 @@
   box-shadow: 0 4px 12px rgba(16, 185, 129, 0.4);
   text-transform: uppercase;
   letter-spacing: 0.5px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
 }
 
 .btn-verify-otp:hover:not(:disabled) {
@@ -297,6 +305,95 @@
   cursor: not-allowed;
   box-shadow: none;
   opacity: 0.6;
+}
+
+.btn-resend-otp {
+  width: 100%;
+  padding: 16px 24px;
+  background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
+  color: white;
+  border: none;
+  border-radius: 12px;
+  font-size: 16px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  box-shadow: 0 4px 12px rgba(245, 158, 11, 0.4);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  margin-top: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.btn-resend-otp:hover:not(:disabled) {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 20px rgba(245, 158, 11, 0.5);
+}
+
+.btn-resend-otp:active:not(:disabled) {
+  transform: translateY(0);
+}
+
+.btn-resend-otp:disabled {
+  background: linear-gradient(135deg, #9ca3af 0%, #6b7280 100%);
+  cursor: not-allowed;
+  box-shadow: none;
+  opacity: 0.6;
+}
+
+/* Loading Spinner */
+.spinner {
+  width: 16px;
+  height: 16px;
+  border: 3px solid rgba(255, 255, 255, 0.3);
+  border-top-color: white;
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+  display: inline-block;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* Timer Displays */
+.expiry-timer {
+  font-size: 14px;
+  color: #f59e0b;
+  text-align: center;
+  margin-top: 10px;
+  padding: 8px 16px;
+  background: #fef3c7;
+  border-radius: 8px;
+  animation: fadeIn 0.3s ease-in;
+}
+
+.expiry-timer strong {
+  color: #d97706;
+  font-size: 16px;
+  font-family: 'Courier New', monospace;
+}
+
+.lockout-countdown {
+  font-size: 14px;
+  color: #ef4444;
+  text-align: center;
+  margin-top: 10px;
+  padding: 8px 16px;
+  background: #fee2e2;
+  border-radius: 8px;
+  animation: fadeIn 0.3s ease-in;
+}
+
+.lockout-countdown strong {
+  color: #dc2626;
+  font-size: 16px;
+  font-family: 'Courier New', monospace;
 }
 
 .locked-notice {
