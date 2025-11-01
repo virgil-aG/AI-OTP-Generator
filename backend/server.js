@@ -57,8 +57,19 @@ app.post('/api/payment/request-otp', async (req, res) => {
   try {
     const { sessionId, amount } = req.body;
 
+    // Validate required fields
     if (!sessionId) {
       return res.status(400).json({ error: 'Session ID is required' });
+    }
+
+    if (amount === undefined || amount === null) {
+      return res.status(400).json({ error: 'Payment amount is required' });
+    }
+
+    // Validate amount is a positive number
+    const parsedAmount = parseFloat(amount);
+    if (isNaN(parsedAmount) || parsedAmount <= 0) {
+      return res.status(400).json({ error: 'Payment amount must be a positive number' });
     }
 
     // Check if session is locked
@@ -72,8 +83,10 @@ app.post('/api/payment/request-otp', async (req, res) => {
       });
     }
 
-    // Generate OTP
-    const result = await otpService.generateOTP(sessionId, amount || 0);
+    // Generate OTP with payment amount
+    const result = await otpService.generateOTP(sessionId, parsedAmount);
+
+    console.log(`[Payment Request] Session: ${sessionId} | Amount: ₱${parsedAmount.toFixed(2)} | OTP Generated`);
 
     // Send OTP via SSE if connection exists
     const sseConnection = sseConnections.get(sessionId);
@@ -81,7 +94,8 @@ app.post('/api/payment/request-otp', async (req, res) => {
       sseConnection.write(`data: ${JSON.stringify({ 
         type: 'otp', 
         code: result.code,
-        expiresAt: result.expiresAt 
+        expiresAt: result.expiresAt,
+        amount: parsedAmount
       })}\n\n`);
       console.log(`OTP sent via SSE to session: ${sessionId}`);
     } else {
@@ -91,7 +105,8 @@ app.post('/api/payment/request-otp', async (req, res) => {
     res.json({
       success: true,
       message: 'OTP generated and sent',
-      expiresAt: result.expiresAt
+      expiresAt: result.expiresAt,
+      amount: parsedAmount
     });
   } catch (error) {
     console.error('Error requesting OTP:', error);
@@ -137,18 +152,31 @@ app.post('/api/otp/verify', async (req, res) => {
       return res.status(statusCode).json(result);
     }
 
-    // Success - close SSE connection
+    // Success - Process transaction completion
+    console.log(`[Transaction Complete] Session: ${sessionId} | Amount: ₱${result.amount.toFixed(2)} | Status: VERIFIED`);
+    console.log(`✓ Payment of ₱${result.amount.toFixed(2)} has been successfully processed and verified`);
+
+    // Close SSE connection and notify client
     const sseConnection = sseConnections.get(sessionId);
     if (sseConnection) {
       sseConnection.write(`data: ${JSON.stringify({ 
         type: 'verified',
-        message: 'Payment confirmed successfully'
+        message: 'Payment confirmed successfully',
+        amount: result.amount,
+        sessionId: sessionId
       })}\n\n`);
       sseConnection.end();
       sseConnections.delete(sessionId);
     }
 
-    res.json(result);
+    res.json({
+      success: true,
+      message: 'OTP verified successfully',
+      amount: result.amount,
+      sessionId: sessionId,
+      transactionStatus: 'COMPLETED',
+      timestamp: new Date().toISOString()
+    });
   } catch (error) {
     console.error('Error verifying OTP:', error);
     res.status(500).json({ error: 'Failed to verify OTP' });

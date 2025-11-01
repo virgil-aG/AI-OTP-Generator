@@ -129,6 +129,12 @@
   font-weight: 600;
 }
 
+.amount-highlight {
+  font-size: 20px;
+  color: #10b981;
+  font-weight: 700;
+}
+
 .transaction-id {
   font-family: 'Courier New', monospace;
   font-size: 13px;

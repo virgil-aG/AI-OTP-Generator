@@ -5,10 +5,24 @@ import './SuccessPage.css';
 const SuccessPage = () => {
   const location = useLocation();
   const navigate = useNavigate();
-  const { amount, sessionId } = location.state || {};
+  const { amount, sessionId, transactionStatus, timestamp } = location.state || {};
 
   const handleNewPayment = () => {
     navigate('/payment');
+  };
+
+  // Format timestamp for display
+  const formatTimestamp = (isoString) => {
+    if (!isoString) return 'N/A';
+    const date = new Date(isoString);
+    return date.toLocaleString('en-US', {
+      month: 'short',
+      day: 'numeric',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit'
+    });
   };
 
   return (
@@ -28,7 +42,7 @@ const SuccessPage = () => {
           <div className="payment-details">
             <div className="detail-row">
               <span className="detail-label">Amount Paid:</span>
-              <span className="detail-value">${amount.toFixed(2)}</span>
+              <span className="detail-value amount-highlight">₱{amount.toFixed(2)}</span>
             </div>
             {sessionId && (
               <div className="detail-row">
@@ -40,8 +54,16 @@ const SuccessPage = () => {
             )}
             <div className="detail-row">
               <span className="detail-label">Status:</span>
-              <span className="detail-value status-completed">Completed</span>
+              <span className="detail-value status-completed">
+                {transactionStatus || 'Completed'}
+              </span>
             </div>
+            {timestamp && (
+              <div className="detail-row">
+                <span className="detail-label">Completed At:</span>
+                <span className="detail-value">{formatTimestamp(timestamp)}</span>
+              </div>
+            )}
           </div>
         )}
 
